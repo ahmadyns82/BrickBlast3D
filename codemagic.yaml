@@ -1,0 +1,134 @@
+workflows:
+
+  # ─── iOS (unsigned IPA for Sideloadly) ──────────────────────────
+  brickblast-ios:
+    name: BrickBlast 3D — iOS
+    max_build_duration: 60
+    environment:
+      node: 22.11.0
+      xcode: latest
+      cocoapods: default
+    scripts:
+      - name: Prepare www
+        script: |
+          mkdir -p www/icons
+          cp index.html www/index.html
+          cp sw.js www/ 2>/dev/null || true
+          cp manifest.json www/ 2>/dev/null || true
+          if [ -d icons ]; then cp -r icons www/; fi
+          echo "www:"; ls www/
+
+      - name: Install & sync Capacitor
+        script: |
+          npm install
+          npx cap add ios 2>/dev/null || true
+          npx cap sync ios
+
+      - name: Patch Info.plist
+        script: |
+          PLIST="ios/App/App/Info.plist"
+          # Force landscape
+          /usr/libexec/PlistBuddy -c "Delete :UISupportedInterfaceOrientations" "$PLIST" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :UISupportedInterfaceOrientations array" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Add :UISupportedInterfaceOrientations:0 string UIInterfaceOrientationLandscapeLeft" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Add :UISupportedInterfaceOrientations:1 string UIInterfaceOrientationLandscapeRight" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Delete :UISupportedInterfaceOrientations~ipad" "$PLIST" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :UISupportedInterfaceOrientations~ipad array" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Add :UISupportedInterfaceOrientations~ipad:0 string UIInterfaceOrientationLandscapeLeft" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Add :UISupportedInterfaceOrientations~ipad:1 string UIInterfaceOrientationLandscapeRight" "$PLIST"
+          # Full screen
+          /usr/libexec/PlistBuddy -c "Add :UIStatusBarHidden bool true" "$PLIST" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :UIViewControllerBasedStatusBarAppearance bool false" "$PLIST" 2>/dev/null || true
+          echo "Patched OK"
+
+      - name: Build unsigned
+        script: |
+          cd ios/App
+          xcodebuild \
+            -workspace App.xcworkspace \
+            -scheme App \
+            -sdk iphoneos \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath $CM_BUILD_DIR/derived \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            DEVELOPMENT_TEAM="" \
+            build
+
+      - name: Package IPA
+        script: |
+          APP=$(find $CM_BUILD_DIR/derived -name "App.app" -path "*Release-iphoneos*" | head -1)
+          [ -z "$APP" ] && APP=$(find $CM_BUILD_DIR/derived -name "*.app" -path "*iphoneos*" | head -1)
+          echo "App: $APP"
+          mkdir -p $CM_BUILD_DIR/Payload
+          cp -r "$APP" $CM_BUILD_DIR/Payload/App.app
+          cd $CM_BUILD_DIR && zip -r BrickBlast3D-iOS.ipa Payload
+          ls -lh BrickBlast3D-iOS.ipa
+
+    artifacts:
+      - $CM_BUILD_DIR/BrickBlast3D-iOS.ipa
+    publishing:
+      email:
+        recipients:
+          - your@email.com
+        notify:
+          success: true
+          failure: true
+
+  # ─── Android (debug APK for direct install) ─────────────────────
+  brickblast-android:
+    name: BrickBlast 3D — Android
+    max_build_duration: 60
+    environment:
+      node: 22.11.0
+      java: 17
+    scripts:
+      - name: Prepare www
+        script: |
+          mkdir -p www/icons
+          cp index.html www/index.html
+          cp sw.js www/ 2>/dev/null || true
+          cp manifest.json www/ 2>/dev/null || true
+          if [ -d icons ]; then cp -r icons www/; fi
+          echo "www:"; ls www/
+
+      - name: Install & sync Capacitor
+        script: |
+          npm install
+          npx cap add android 2>/dev/null || true
+          npx cap sync android
+
+      - name: Patch AndroidManifest — landscape + fullscreen
+        script: |
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          # Set landscape orientation on MainActivity
+          sed -i 's/android:screenOrientation="[^"]*"/android:screenOrientation="landscape"/' "$MANIFEST" || true
+          # Add if not present
+          grep -q 'screenOrientation' "$MANIFEST" || sed -i 's/<activity/<activity android:screenOrientation="landscape"/' "$MANIFEST"
+          echo "Manifest patched"
+          cat "$MANIFEST"
+
+      - name: Build debug APK
+        script: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Locate APK
+        script: |
+          APK=$(find android -name "*.apk" | head -1)
+          echo "Found APK: $APK"
+          cp "$APK" $CM_BUILD_DIR/BrickBlast3D-Android.apk
+          ls -lh $CM_BUILD_DIR/BrickBlast3D-Android.apk
+
+    artifacts:
+      - $CM_BUILD_DIR/BrickBlast3D-Android.apk
+    publishing:
+      email:
+        recipients:
+          - your@email.com
+        notify:
+          success: true
+          failure: true

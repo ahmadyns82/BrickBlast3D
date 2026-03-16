@@ -1,0 +1,25 @@
+{
+  "appId": "com.brickblast.game",
+  "appName": "BrickBlast 3D",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "ios": {
+    "contentInset": "always",
+    "backgroundColor": "#000000",
+    "preferredContentMode": "mobile",
+    "limitsNavigationsToAppBoundDomains": true,
+    "minVersion": "15.0"
+  },
+  "android": {
+    "backgroundColor": "#000000",
+    "minSdkVersion": 23,
+    "targetSdkVersion": 34
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 800,
+      "backgroundColor": "#000000",
+      "showSpinner": false
+    }
+  }
+}

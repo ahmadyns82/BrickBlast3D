@@ -1,0 +1,13 @@
+{
+  "name": "brickblast3d",
+  "version": "1.5.0",
+  "description": "BrickBlast 3D Arena Edition",
+  "scripts": { "build": "echo no-build" },
+  "dependencies": {
+    "@capacitor/cli": "^6.0.0",
+    "@capacitor/core": "^6.0.0",
+    "@capacitor/ios": "^6.0.0",
+    "@capacitor/android": "^6.0.0"
+  },
+  "license": "MIT"
+}
